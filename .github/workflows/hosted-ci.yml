@@ -81,6 +81,8 @@ jobs:
             apps/mobile/android/**/*.gradle*
             apps/mobile/android/gradle/wrapper/gradle-wrapper.properties
             apps/mobile/package-lock.json
+      - name: Set up Android SDK command-line tools
+        uses: android-actions/setup-android@v4
       - name: Install Android build dependencies
         run: |
           sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0' \
