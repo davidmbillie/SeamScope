@@ -167,6 +167,17 @@ The checked-in Android debug keystore is a conventional development key that
 supports reproducible local debug builds. It must not be used to sign a
 production release.
 
+## Continuous integration
+
+The [hosted GitHub Actions workflow](.github/workflows/hosted-ci.yml) checks mobile unit tests, lint and
+TypeScript, automation and evidence-record validation, Android debug APK
+assembly, and Nano ESP32 firmware compilation. It also downloads the published
+v1.0.0 evidence archive and verifies its checksum and internal inventory.
+
+These checks cover software behavior, buildability, and artifact integrity.
+Appium end-to-end execution, physical BLE delivery, and serial control require
+their respective test apparatus and are outside the hosted workflow's scope.
+
 ## Project rule
 
 > Include no component unless it changes the evidence claim.
