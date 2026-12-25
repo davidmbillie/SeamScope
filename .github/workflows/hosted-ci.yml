@@ -1,0 +1,133 @@
+name: Hosted CI
+
+on:
+  push:
+    branches:
+      - '**'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hosted-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mobile-checks:
+    name: Mobile unit tests and static checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npx --no-install tsc --noEmit
+      - run: npm test -- --runInBand
+
+  automation-checks:
+    name: Automation and evidence validation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: automation
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: automation/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run test:evidence
+      - run: npm run verdict-records:check
+
+  android-build:
+    name: Android debug build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+          cache-dependency-path: |
+            apps/mobile/android/**/*.gradle*
+            apps/mobile/android/gradle/wrapper/gradle-wrapper.properties
+            apps/mobile/package-lock.json
+      - name: Install Android build dependencies
+        run: |
+          sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0' \
+            'ndk;27.1.12297006' 'cmake;3.22.1'
+      - run: npm ci
+        working-directory: apps/mobile
+      - name: Assemble debug APK
+        working-directory: apps/mobile/android
+        run: bash ./gradlew --no-daemon assembleDebug
+
+  firmware-build:
+    name: Nano ESP32 firmware compile
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: arduino/setup-arduino-cli@v2
+        with:
+          version: '1.5.1'
+      - name: Update Arduino board index
+        run: arduino-cli core update-index
+      - name: Compile the pinned board profile
+        working-directory: firmware/seamscope_peripheral
+        run: arduino-cli compile --profile nano_esp32 .
+
+  published-evidence:
+    name: Published v1.0.0 evidence integrity
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+      - name: Download and verify the released evidence archive
+        working-directory: automation
+        run: |
+          mkdir -p ../artifacts/release
+          cd ../artifacts/release
+          curl --fail --location --retry 3 --output seamscope-v1.0.0-evidence.zip \
+            https://github.com/davidmbillie/SeamScope/releases/download/v1.0.0/seamscope-v1.0.0-evidence.zip
+          echo 'dc52f5df3bfd1da2cd21cf024813324d168140ec54a135db68940a1696838172  seamscope-v1.0.0-evidence.zip' | sha256sum --check
+          unzip -q seamscope-v1.0.0-evidence.zip
+      - name: Verify package contents and frozen binaries
+        working-directory: automation
+        run: npm run release:evidence:verify
