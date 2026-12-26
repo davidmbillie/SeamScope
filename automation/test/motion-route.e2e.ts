@@ -11,6 +11,7 @@ describe('claim-bounded motion evidence', () => {
   const bleRoute = new BleRoutePanel();
   const motion = new MotionPage();
   const rig = createSignalRig();
+  const usesBle = rig.routeName !== 'injected';
   const evidence = RunEvidence.fromEnvironment();
 
   async function captureFailure(stage: string, error: unknown): Promise<void> {
@@ -36,11 +37,14 @@ describe('claim-bounded motion evidence', () => {
         });
         await bleRoute.disconnectIfConnected();
         await resetState.click();
+      } else if (usesBle) {
+        await browser.terminateApp('com.seamscope');
+        await browser.activateApp('com.seamscope');
       }
       await rig.start();
       await rig.reset();
       const connectionTiming =
-        rig.routeName === 'serial-ble' ? await bleRoute.connect() : undefined;
+        usesBle ? await bleRoute.connect() : undefined;
       evidence?.record('runner', 'setup-ready', {
         route: rig.routeName,
         ...(connectionTiming ?? {}),
@@ -53,7 +57,7 @@ describe('claim-bounded motion evidence', () => {
 
   after(async () => {
     try {
-      if (rig.routeName === 'serial-ble') {
+      if (usesBle) {
         await bleRoute.disconnectIfConnected();
       }
     } finally {
@@ -79,7 +83,7 @@ describe('claim-bounded motion evidence', () => {
   async function completeHealthyInterval(): Promise<void> {
     const controlledFault = process.env.SEAMSCOPE_CONTROLLED_FAULT;
     if (controlledFault !== undefined) {
-      if (rig.routeName !== 'serial-ble') {
+      if (!usesBle) {
         throw new Error('A controlled BLE fault requires the BLE route.');
       }
       if (
@@ -117,7 +121,7 @@ describe('claim-bounded motion evidence', () => {
   }
 
   async function observeDroppedNotificationRecovery(): Promise<void> {
-    if (rig.routeName !== 'serial-ble') {
+    if (!usesBle) {
       throw new Error('The dropped-notification case requires the BLE route.');
     }
     const negativeObservationMs = Number(
@@ -170,7 +174,7 @@ describe('claim-bounded motion evidence', () => {
   }
 
   async function observeMalformedNotificationRecovery(): Promise<void> {
-    if (rig.routeName !== 'serial-ble') {
+    if (!usesBle) {
       throw new Error('The malformed-notification case requires the BLE route.');
     }
     await rig.armFault('MALFORM_NEXT');
