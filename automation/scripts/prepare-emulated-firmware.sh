@@ -7,11 +7,25 @@ build="$repo_root/.cache/emulated-firmware"
 mkdir -p "$output" "$build"
 
 arduino-cli core update-index
-arduino-cli compile --profile nano_esp32 --output-dir "$build" \
-  "$repo_root/firmware/seamscope_peripheral"
+# The frozen board profile (Arduino core 2.0.13 / IDF 4.4.5) hit a scheduler
+# debug exception during BLE initialization in esp-emu 1.6.0. Compile the same
+# sketch with a newer core in an isolated exploratory build directory.
+sketch="$build/seamscope_peripheral"
+mkdir -p "$sketch"
+cp "$repo_root/firmware/seamscope_peripheral/seamscope_peripheral.ino" "$sketch/"
+cat > "$sketch/sketch.yaml" <<'YAML'
+profiles:
+  emulated:
+    fqbn: esp32:esp32:nano_nora
+    platforms:
+      - platform: esp32:esp32 (3.3.12)
+        platform_index_url: https://espressif.github.io/arduino-esp32/package_esp32_index.json
+default_profile: emulated
+YAML
+arduino-cli compile --profile emulated --output-dir "$build" "$sketch"
 
 # Merge the same flash segments used by the pinned Arduino board's upload recipe.
-properties="$(arduino-cli compile --profile nano_esp32 --show-properties=expanded "$repo_root/firmware/seamscope_peripheral")"
+properties="$(arduino-cli compile --profile emulated --show-properties=expanded "$sketch")"
 core="$(sed -n 's/^runtime.platform.path=//p' <<< "$properties")"
 variant="$(sed -n 's/^build.variant.path=//p' <<< "$properties")"
 test -d "$core"
@@ -27,6 +41,7 @@ python -m esptool --chip esp32s3 merge_bin --flash_size 16MB --flash_mode dio --
 
 sha256sum "$build/merged.bin" "$build/seamscope_peripheral.ino.elf" \
   > "$output/firmware-sha256.txt"
+cp "$sketch/sketch.yaml" "$output/firmware-build-profile.yaml"
 
 # Use a pinned upstream release and verify its published checksum.
 version=1.6.0

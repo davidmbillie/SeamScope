@@ -25,6 +25,9 @@ case "$SEAMSCOPE_RIG" in
 esac
 
 adb -s "$SEAMSCOPE_DEVICE_UDID" install -r -g "$repo_root/apps/mobile/android/app/build/outputs/apk/release/app-release.apk"
+# The default AVD viewport is too short to expose the entire BLE status panel.
+adb -s "$SEAMSCOPE_DEVICE_UDID" shell wm size 1080x1920
+adb -s "$SEAMSCOPE_DEVICE_UDID" shell wm density 360
 adb -s "$SEAMSCOPE_DEVICE_UDID" shell input keyevent 82
 adb -s "$SEAMSCOPE_DEVICE_UDID" shell svc bluetooth enable
 
@@ -47,7 +50,13 @@ done
 grep -Fq "$ready" "$output/peer.log"
 
 cd "$repo_root/automation"
+result=0
 for scenario in healthy-threshold malformed-notification dropped-notification-recovery; do
   export SEAMSCOPE_CASE="$scenario"
-  npm run test:e2e:managed 2>&1 | tee "$output/$scenario.log"
+  if ! npm run test:e2e:managed 2>&1 | tee "$output/$scenario.log"; then
+    result=1
+    adb -s "$SEAMSCOPE_DEVICE_UDID" shell uiautomator dump /sdcard/seamscope-window.xml || true
+    adb -s "$SEAMSCOPE_DEVICE_UDID" pull /sdcard/seamscope-window.xml "$output/$scenario-ui.xml" || true
+  fi
 done
+exit "$result"
