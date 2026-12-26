@@ -174,9 +174,11 @@ TypeScript, automation and evidence-record validation, Android debug APK
 assembly, and Nano ESP32 firmware compilation. It also downloads the published
 v1.0.0 evidence archive and verifies its checksum and internal inventory.
 
-These checks cover software behavior, buildability, and artifact integrity.
-Appium end-to-end execution, physical BLE delivery, and serial control require
-their respective test apparatus and are outside the hosted workflow's scope.
+The hosted workflow also boots an Android 14 emulator and runs the healthy
+semantic injection scenario with the existing Appium suite. This exercises
+the injected observation path and downstream UI without external hardware.
+Physical BLE delivery and serial control require the corresponding hardware
+apparatus. These development checks are separate from the frozen pilot results.
 
 ## Project rule
 

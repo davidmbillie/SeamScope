@@ -93,6 +93,64 @@ jobs:
         working-directory: apps/mobile/android
         run: bash ./gradlew --no-daemon assembleDebug
 
+  injected-e2e:
+    name: Injected Appium scenario (Android emulator)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      SEAMSCOPE_RIG: injected
+      SEAMSCOPE_CASE: healthy-threshold
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            apps/mobile/package-lock.json
+            automation/package-lock.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+          cache-dependency-path: |
+            apps/mobile/android/**/*.gradle*
+            apps/mobile/android/gradle/wrapper/gradle-wrapper.properties
+            apps/mobile/package-lock.json
+      - name: Set up Android SDK command-line tools
+        uses: android-actions/setup-android@v4
+      - name: Install Android build dependencies
+        run: |
+          sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0' \
+            'ndk;27.1.12297006' 'cmake;3.22.1'
+      - run: npm ci
+        working-directory: apps/mobile
+      - run: npm ci
+        working-directory: automation
+      - name: Assemble standalone x86_64 test APK
+        working-directory: apps/mobile/android
+        run: bash ./gradlew --no-daemon assembleRelease -PreactNativeArchitectures=x86_64
+      - name: Enable emulator hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Boot Android and run the injected scenario
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          cores: 2
+          ram-size: 3072M
+          emulator-boot-timeout: 600
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: bash automation/scripts/run-hosted-injected.sh
+
   firmware-build:
     name: Nano ESP32 firmware compile
     runs-on: ubuntu-24.04
