@@ -11,11 +11,16 @@ export class InjectedSignalRig implements SignalRig {
 
   async reset(): Promise<void> {
     this.sequence = 0;
-    if (!process.env.SPAWNDROID_WD_URL) {
-      await browser.terminateApp('com.seamscope');
+    if (process.env.SPAWNDROID_WD_URL) {
+      // Check the native session before launching the app. A failed command
+      // here identifies an infrastructure failure before any test stimulus.
+      console.log('[SeamScope] Checking hosted Appium session');
+      await browser.getPageSource();
+      console.log('[SeamScope] Hosted Appium session responds; activating app');
+      await browser.execute('mobile: activateApp', {appId: 'com.seamscope'});
+      return;
     }
-    // Spawndroid provisions a fresh device and installs the APK before the
-    // suite starts. Launch it explicitly; the test checks its initial state.
+    await browser.terminateApp('com.seamscope');
     await browser.activateApp('com.seamscope');
   }
 

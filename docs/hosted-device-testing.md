@@ -31,7 +31,8 @@ Android 14, run `automation`'s existing `test:e2e` script, and report the result
 and tear down the allocation.
 
 Each allocation starts with a fresh device and a preinstalled APK. The remote
-Appium session opens the app explicitly in the injected rig's setup and the
+Appium session first checks native page-source access, then opens the app
+through `mobile: activateApp` in the injected rig's setup. The
 scenario checks the initial stopped state and zero completed intervals before
 issuing a stimulus. Local runs retain their terminate-and-relaunch reset.
 

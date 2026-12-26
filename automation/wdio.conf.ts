@@ -71,7 +71,7 @@ export const config: WebdriverIO.Config = {
     process.env.SEAMSCOPE_UI_TRANSITION_TIMEOUT_MS ?? 10_000,
   ),
   connectionRetryTimeout: 120_000,
-  connectionRetryCount: 1,
+  connectionRetryCount: remoteUrl ? 0 : 1,
   mochaOpts: {
     timeout: 60_000,
   },
