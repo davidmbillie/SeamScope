@@ -6,6 +6,7 @@ import logging
 import os
 
 from bumble.bridge import HCI_Bridge
+from bumble import hci
 from bumble.transport import open_transport
 
 
@@ -46,16 +47,33 @@ class FirmwareConsole:
             await writer.wait_closed()
 
 
+def adapt_flow_control(packet):
+    # RootCanal's controller can close the stream on this initialization
+    # command (Bumble issue #217). Its virtual link does not implement the
+    # physical controller's host-flow-control behavior. Acknowledge the
+    # configuration locally and make that substitution visible in the log.
+    if isinstance(packet, hci.HCI_Set_Controller_To_Host_Flow_Control_Command):
+        logging.warning("Virtual HCI adaptation: acknowledged controller-to-host flow control locally")
+        response = hci.HCI_Command_Complete_Event(
+            num_hci_command_packets=1,
+            command_opcode=packet.op_code,
+            return_parameters=hci.HCI_StatusReturnParameters(hci.HCI_ErrorCode.SUCCESS),
+        )
+        return bytes(response), True
+    return None
+
+
 async def main(args):
     # Netsim provides the virtual radio and controller. The HCI bridge connects
     # that controller to the Bluetooth host inside the emulated ESP32.
     async with await open_transport(args.transport) as (controller_source, controller_sink):
         async with await open_transport("tcp-server:127.0.0.1:9544") as (host_source, host_sink):
-            HCI_Bridge(host_source, host_sink, controller_source, controller_sink)
+            HCI_Bridge(host_source, host_sink, controller_source, controller_sink,
+                       host_to_controller_filter=adapt_flow_control)
             process = await asyncio.create_subprocess_exec(
                 args.emulator, "--chip", "esp32s3", "--firmware", args.image,
                 "--elf", args.elf, "--ble-hci", "tcp:127.0.0.1:9544",
-                "--console", "usb-cdc", "--log-color", "never",
+                "--console", "usb-cdc", "--log-color", "never", "--net", "user,restrict=yes",
                 stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
                 env={**os.environ, "ESP_EMU_DISABLE_AUTOUPDATES": "1"},
             )
