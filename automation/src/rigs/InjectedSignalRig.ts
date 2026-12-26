@@ -11,7 +11,11 @@ export class InjectedSignalRig implements SignalRig {
 
   async reset(): Promise<void> {
     this.sequence = 0;
-    await browser.terminateApp('com.seamscope');
+    if (!process.env.SPAWNDROID_WD_URL) {
+      await browser.terminateApp('com.seamscope');
+    }
+    // Spawndroid provisions a fresh device and installs the APK before the
+    // suite starts. Launch it explicitly; the test checks its initial state.
     await browser.activateApp('com.seamscope');
   }
 

@@ -30,6 +30,11 @@ key and embedded JavaScript bundle, so it can start independently of Metro.
 Android 14, run `automation`'s existing `test:e2e` script, and report the result
 and tear down the allocation.
 
+Each allocation starts with a fresh device and a preinstalled APK. The remote
+Appium session opens the app explicitly in the injected rig's setup and the
+scenario checks the initial stopped state and zero completed intervals before
+issuing a stimulus. Local runs retain their terminate-and-relaunch reset.
+
 The GitHub job records the test result. The provider reports the corresponding
 run in its dashboard. Plan restrictions or device provisioning failures fail
 the job, preserving the distinction between a successful test and a test that

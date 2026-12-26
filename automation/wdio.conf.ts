@@ -52,8 +52,12 @@ export const config: WebdriverIO.Config = {
       'appium:automationName': 'UiAutomator2',
       'appium:deviceName': process.env.SEAMSCOPE_DEVICE_NAME ?? 'Android',
       ...(deviceUdid ? {'appium:udid': deviceUdid} : {}),
-      'appium:appPackage': 'com.seamscope',
-      'appium:appActivity': '.MainActivity',
+      ...(remoteUrl
+        ? {'appium:autoGrantPermissions': true}
+        : {
+            'appium:appPackage': 'com.seamscope',
+            'appium:appActivity': '.MainActivity',
+          }),
       'appium:noReset': true,
       'appium:newCommandTimeout': 120,
     },
