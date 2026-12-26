@@ -8,8 +8,9 @@ mkdir -p "$output" "$build"
 
 arduino-cli core update-index
 # The frozen board profile (Arduino core 2.0.13 / IDF 4.4.5) hit a scheduler
-# debug exception during BLE initialization in esp-emu 1.6.0. Compile the same
-# sketch with a newer core in an isolated exploratory build directory.
+# debug exception during BLE initialization in esp-emu 1.6.0. Core 3.3.12
+# uses NimBLE and hit a vendor HCI error. Try 3.2.1, which retains Bluedroid.
+# The source sketch and frozen profile stay intact.
 sketch="$build/seamscope_peripheral"
 mkdir -p "$sketch"
 cp "$repo_root/firmware/seamscope_peripheral/seamscope_peripheral.ino" "$sketch/"
@@ -18,7 +19,7 @@ profiles:
   emulated:
     fqbn: esp32:esp32:nano_nora
     platforms:
-      - platform: esp32:esp32 (3.3.12)
+      - platform: esp32:esp32 (3.2.1)
         platform_index_url: https://espressif.github.io/arduino-esp32/package_esp32_index.json
 default_profile: emulated
 YAML
