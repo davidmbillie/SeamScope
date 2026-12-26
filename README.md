@@ -175,8 +175,11 @@ assembly, and Nano ESP32 firmware compilation. It also downloads the published
 v1.0.0 evidence archive and verifies its checksum and internal inventory.
 
 These checks cover software behavior, buildability, and artifact integrity.
-Appium end-to-end execution, physical BLE delivery, and serial control require
-their respective test apparatus and are outside the hosted workflow's scope.
+An opt-in [Spawndroid](https://spawndroid.io/) job runs the healthy semantic
+injection scenario on hosted Android using the existing Appium suite. See
+[hosted device testing](docs/hosted-device-testing.md) for setup and execution.
+Physical BLE delivery and serial control still require the corresponding
+hardware apparatus.
 
 ## Project rule
 

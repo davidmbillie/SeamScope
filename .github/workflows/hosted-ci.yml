@@ -8,6 +8,11 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      spawndroid:
+        description: Run the healthy semantic-injection Appium scenario on Spawndroid
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -92,6 +97,69 @@ jobs:
       - name: Assemble debug APK
         working-directory: apps/mobile/android
         run: bash ./gradlew --no-daemon assembleDebug
+
+  spawndroid-injected:
+    name: Spawndroid semantic injection
+    if: github.event_name == 'workflow_dispatch' && inputs.spawndroid
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    concurrency:
+      group: spawndroid-injected
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check Spawndroid secret
+        env:
+          SPAWNDROID_API_KEY: ${{ secrets.SPAWNDROID_API_KEY }}
+        run: |
+          if [ -z "$SPAWNDROID_API_KEY" ]; then
+            echo '::error::Configure the SPAWNDROID_API_KEY repository secret first.'
+            exit 1
+          fi
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            apps/mobile/package-lock.json
+            automation/package-lock.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+          cache-dependency-path: |
+            apps/mobile/android/**/*.gradle*
+            apps/mobile/android/gradle/wrapper/gradle-wrapper.properties
+            apps/mobile/package-lock.json
+      - name: Set up Android SDK command-line tools
+        uses: android-actions/setup-android@v4
+      - name: Install Android build dependencies
+        run: |
+          sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0' \
+            'ndk;27.1.12297006' 'cmake;3.22.1'
+      - run: npm ci
+        working-directory: apps/mobile
+      - run: npm ci
+        working-directory: automation
+      - name: Assemble standalone ARM64 test APK
+        working-directory: apps/mobile/android
+        run: bash ./gradlew --no-daemon assembleRelease -PreactNativeArchitectures=arm64-v8a
+      - name: Run the existing injected Appium scenario
+        timeout-minutes: 15
+        shell: bash
+        env:
+          SPAWNDROID_API_KEY: ${{ secrets.SPAWNDROID_API_KEY }}
+          SEAMSCOPE_RIG: injected
+          SEAMSCOPE_CASE: healthy-threshold
+        run: |
+          # The provider CLI can print a credential-bearing WebDriver URL before
+          # WebdriverIO starts. Redact its session token in the public job log.
+          set -o pipefail
+          npx --yes spawndroid@0.4.0 run --config spawndroid.yaml --wait-for-runner 0 2>&1 | \
+            sed -u -E 's#(/ci/[^/[:space:]]+/)[^/[:space:]]+#\1[REDACTED]#g'
 
   firmware-build:
     name: Nano ESP32 firmware compile

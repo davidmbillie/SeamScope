@@ -1,0 +1,5 @@
+version: 1
+app: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+profile: android-14-phone
+command: [npm, --prefix, automation, run, 'test:e2e']
+timeout: 600
