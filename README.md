@@ -177,7 +177,12 @@ v1.0.0 evidence archive and verifies its checksum and internal inventory.
 The hosted workflow also boots an Android 14 emulator and runs the healthy
 semantic injection scenario with the existing Appium suite. This exercises
 the injected observation path and downstream UI without external hardware.
-Physical BLE delivery and serial control require the corresponding hardware
+The workflow also exercises the healthy, malformed and dropped-notification
+recovery scenarios through a Python BLE peripheral and an emulated ESP32
+firmware build. Both use virtual Bluetooth controllers and run on hosted
+infrastructure. See [docs/virtual-ble-routes.md](docs/virtual-ble-routes.md)
+for their topology, build differences, compatibility adaptation and validation.
+Physical BLE delivery and USB serial control require the corresponding hardware
 apparatus. These development checks are separate from the frozen pilot results.
 
 ## Project rule
