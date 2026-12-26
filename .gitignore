@@ -24,3 +24,4 @@ artifacts/
 # Arduino CLI/IDE output may be nested below an individual sketch.
 firmware/**/.build/
 .cache/
+__pycache__/

@@ -15,6 +15,15 @@ export function createSignalRig(): SignalRig {
     }
     return new SerialBleSignalRig(port);
   }
+  if (route === 'virtual-ble' || route === 'emulated-firmware') {
+    if (!process.env.SEAMSCOPE_SERIAL_DAEMON_PORT) {
+      throw new Error('SEAMSCOPE_SERIAL_DAEMON_PORT is required for virtual BLE execution.');
+    }
+    if (process.env.SEAMSCOPE_EVIDENCE_RUN_DIR) {
+      throw new Error('Virtual routes use exploratory CI logs, outside the frozen pilot evidence schema.');
+    }
+    return new SerialBleSignalRig(undefined, route);
+  }
   throw new Error(`Unknown SEAMSCOPE_RIG route: ${route}`);
 }
 

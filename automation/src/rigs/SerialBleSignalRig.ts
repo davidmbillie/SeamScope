@@ -13,7 +13,6 @@ interface PendingLine {
 }
 
 export class SerialBleSignalRig implements SignalRig {
-  readonly routeName = 'serial-ble' as const;
   private process: ChildProcessWithoutNullStreams | null = null;
   private socket: Socket | null = null;
   private pending: PendingLine[] = [];
@@ -21,7 +20,10 @@ export class SerialBleSignalRig implements SignalRig {
   private bleConnected = false;
   private readonly evidence = RunEvidence.fromEnvironment();
 
-  constructor(private readonly path?: string) {}
+  constructor(
+    private readonly path?: string,
+    readonly routeName: 'serial-ble' | 'virtual-ble' | 'emulated-firmware' = 'serial-ble',
+  ) {}
 
   async start(): Promise<void> {
     if (this.process || this.socket) {
